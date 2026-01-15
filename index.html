@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام إدارة العهدة - متعدد العملات</title>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #2563eb;
+            --secondary-color: #1e40af;
+            --success-color: #10b981;
+            --danger-color: #ef4444;
+            --warning-color: #f59e0b;
+            --bg-color: #f3f4f6;
+            --card-bg: #ffffff;
+            --text-color: #1f2937;
+            --border-radius: 12px;
+            --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Tajawal', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            line-height: 1.6;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        header {
+            background-color: var(--primary-color);
+            color: white;
+            padding: 1.5rem;
+            text-align: center;
+            box-shadow: var(--shadow);
+        }
+
+        header h1 { font-weight: 800; font-size: 1.8rem; }
+        .currency-badge {
+            background: rgba(255,255,255,0.2);
+            padding: 0.2rem 0.6rem;
+            border-radius: 4px;
+            font-size: 0.9rem;
+            margin-right: 10px;
+        }
+
+        .container { max-width: 1000px; margin: 2rem auto; padding: 0 1rem; flex: 1; }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: var(--border-radius);
+            box-shadow: var(--shadow);
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+            border: 1px solid #e5e7eb;
+        }
+
+        /* قسم الملخص */
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 1.5rem;
+            border-radius: var(--border-radius);
+            text-align: center;
+            box-shadow: var(--shadow);
+            border-bottom: 4px solid transparent;
+            transition: transform 0.2s;
+        }
+        
+        .stat-card:hover { transform: translateY(-3px); }
+
+        .stat-card.initial { border-color: var(--primary-color); }
+        .stat-card.spent { border-color: var(--danger-color); }
+        .stat-card.remaining { border-color: var(--success-color); }
+
+        .stat-title { color: #6b7280; font-size: 0.9rem; margin-bottom: 0.5rem; }
+        .stat-value { font-size: 1.8rem; font-weight: 700; color: var(--text-color); }
+        .stat-value.minus { color: var(--danger-color); }
+
+        /* نموذج الإدخال */
+        .input-group {
+            display: grid;
+            grid-template-columns: 1fr 1fr 2fr auto;
+            gap: 1rem;
+            align-items: end;
+        }
+
+        .form-control { display: flex; flex-direction: column; }
+        .form-control label { margin-bottom: 0.5rem; font-weight: 500; color: #374151; }
+        
+        .form-control input, .form-control textarea, .form-control select {
+            padding: 0.75rem;
+            border: 1px solid #d1d5db;
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 1rem;
+            transition: border-color 0.2s;
+            background-color: white;
+        }
+
+        .form-control input:focus, .form-control textarea:focus, .form-control select:focus {
+            outline: none;
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+        }
+
+        /* الأزرار */
+        .btn {
+            padding: 0.75rem 1.5rem;
+            border: none;
+            border-radius: 8px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+            font-family: inherit;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+        }
+
+        .btn:active { transform: scale(0.98); }
+        .btn-primary { background-color: var(--primary-color); color: white; }
+        .btn-primary:hover { background-color: var(--secondary-color); }
+        .btn-danger { background-color: var(--danger-color); color: white; }
+        .btn-danger:hover { background-color: #dc2626; }
+        .btn-outline { background: transparent; border: 1px solid #d1d5db; color: #374151; }
+        .btn-outline:hover { background: #f9fafb; }
+
+        /* الجدول */
+        .table-container { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+        th, td { padding: 1rem; text-align: right; border-bottom: 1px solid #e5e7eb; }
+        th { background-color: #f9fafb; color: #6b7280; font-weight: 600; }
+        tr:hover { background-color: #f9fafb; }
+        .empty-state { text-align: center; padding: 2rem; color: #9ca3af; }
+
+        /* المودال (النوافذ المنبثقة) */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            display: flex; justify-content: center; align-items: center;
+            z-index: 1000; opacity: 0; visibility: hidden;
+            transition: all 0.3s ease;
+        }
+        .modal-overlay.active { opacity: 1; visibility: visible; }
+        .modal {
+            background: white; padding: 2rem; border-radius: var(--border-radius);
+            width: 90%; max-width: 450px; text-align: center;
+            transform: translateY(20px); transition: transform 0.3s ease;
+        }
+        .modal-overlay.active .modal { transform: translateY(0); }
+
+        /* الإشعارات */
+        .toast-container { position: fixed; bottom: 20px; left: 20px; z-index: 2000; }
+        .toast {
+            background: white; padding: 1rem; border-radius: 8px;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            margin-top: 10px; border-right: 4px solid var(--primary-color);
+            animation: slideIn 0.3s ease; display: flex; align-items: center; min-width: 250px;
+        }
+        @keyframes slideIn { from { transform: translateX(-100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+        /* تنسيق خاص لصفحة البداية */
+        .setup-grid {
+            display: grid;
+            gap: 1rem;
+        }
+
+        .reset-section { margin-top: 2rem; text-align: center; border-top: 2px dashed #e5e7eb; padding-top: 2rem; }
+        .hidden { display: none !important; }
+
+        @media (max-width: 768px) {
+            .input-group, .setup-grid { grid-template-columns: 1fr; }
+            .summary-grid { grid-template-columns: 1fr; }
+            .btn { width: 100%; }
+        }
+    </style>
+</head>
+<body>
+
+    <header id="main-header" class="hidden">
+        <h1>نظام إدارة العهدة <span id="header-currency-badge" class="currency-badge">EGP</span></h1>
+    </header>
+
+    <div class="container">
+        
+        <!-- شاشة البداية (فتح العهدة) -->
+        <section id="setup-section" class="card" style="max-width: 500px; margin: 4rem auto;">
+            <div style="text-align: center; margin-bottom: 2rem;">
+                <h2 style="color: var(--primary-color);">فتح عهدة جديدة</h2>
+                <p style="color: #6b7280;">يرجى تحديد العملة ومبلغ العهدة</p>
+            </div>
+            
+            <div class="setup-grid">
+                <div class="form-control">
+                    <label>عملة العهدة</label>
+                    <select id="currency-select">
+                        <option value="EGP">جنيه مصري (EGP)</option>
+                        <option value="USD">دولار أمريكي (USD)</option>
+                        <option value="SAR">ريال سعودي (SAR)</option>
+                        <option value="AED">درهم إماراتي (AED)</option>
+                        <option value="EUR">يورو (EUR)</option>
+                        <option value="GBP">جنيه إسترليني (GBP)</option>
+                        <option value="KWD">دينار كويتي (KWD)</option>
+                        <option value="QAR">ريال قطري (QAR)</option>
+                    </select>
+                </div>
+
+                <div class="form-control">
+                    <label>مبلغ العهدة</label>
+                    <input type="number" id="initial-amount" placeholder="مثال: 5000" min="0" step="0.01">
+                </div>
+
+                <button onclick="startCustody()" class="btn btn-primary" style="margin-top: 1rem;">بدء الاستخدام</button>
+            </div>
+        </section>
+
+        <!-- لوحة التحكم الرئيسية -->
+        <main id="dashboard-section" class="hidden">
+            
+            <!-- بطاقات الملخص -->
+            <div class="summary-grid">
+                <div class="stat-card initial">
+                    <div class="stat-title">مبلغ العهدة</div>
+                    <div class="stat-value" id="display-initial">0.00</div>
+                </div>
+                <div class="stat-card spent">
+                    <div class="stat-title">إجمالي المصروفات</div>
+                    <div class="stat-value" id="display-spent" style="color: var(--danger-color);">0.00</div>
+                </div>
+                <div class="stat-card remaining">
+                    <div class="stat-title">المتبقي</div>
+                    <div class="stat-value" id="display-remaining">0.00</div>
+                </div>
+            </div>
+
+            <!-- نموذج إضافة فاتورة -->
+            <div class="card">
+                <h3 style="margin-bottom: 1rem; border-right: 4px solid var(--primary-color); padding-right: 10px;">تسجيل فاتورة جديدة</h3>
+                <div class="input-group">
+                    <div class="form-control">
+                        <label>رقم الفاتورة</label>
+                        <input type="text" id="inv-number" placeholder="رقم الفاتورة">
+                    </div>
+                    <div class="form-control">
+                        <label>المبلغ</label>
+                        <input type="number" id="inv-amount" placeholder="0.00" min="0" step="0.01">
+                    </div>
+                    <div class="form-control">
+                        <label>ملاحظات / بيانات</label>
+                        <input type="text" id="inv-note" placeholder="شرح المصروف...">
+                    </div>
+                    <button onclick="addTransaction()" class="btn btn-primary">
+                        <span>إضافة</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- جدول المعاملات -->
+            <div class="card">
+                <h3 style="margin-bottom: 1rem;">سجل المعاملات</h3>
+                <div class="table-container">
+                    <table id="transactions-table">
+                        <thead>
+                            <tr>
+                                <th>التاريخ</th>
+                                <th>رقم الفاتورة</th>
+                                <th>الملاحظات</th>
+                                <th>المبلغ</th>
+                                <th>إجراء</th>
+                            </tr>
+                        </thead>
+                        <tbody id="transactions-body">
+                            <!-- البيانات -->
+                        </tbody>
+                    </table>
+                    <div id="empty-state" class="empty-state">
+                        لا توجد معاملات مسجلة حتى الآن
+                    </div>
+                </div>
+            </div>
+
+            <!-- زر التصفير -->
+            <div class="reset-section">
+                <p style="margin-bottom: 1rem; color: #6b7280;">عند الانتهاء، يمكنك تصفير العهدة لبدء عهدة جديدة (ربما بعملة أخرى).</p>
+                <button onclick="confirmReset()" class="btn btn-danger">تصفير العهدة وتسوية الحساب</button>
+            </div>
+
+        </main>
+    </div>
+
+    <!-- نافذة تأكيد التصفير -->
+    <div id="reset-modal" class="modal-overlay">
+        <div class="modal">
+            <h2>تأكيد التصفير</h2>
+            <p>هل أنت متأكد من أنك تريد تصفير العهدة الحالية؟ سيتم حذف جميع البيانات والعودة لاختيار عملة جديدة.</p>
+            <div style="display: flex; gap: 10px; justify-content: center;">
+                <button onclick="closeModal('reset-modal')" class="btn btn-outline">إلغاء</button>
+                <button onclick="resetCustody()" class="btn btn-danger">نعم، تصفير العهدة</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- حاوية الإشعارات -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <script>
+        // حالة التطبيق (State) مع إضافة حقل العملة
+        let appState = {
+            currency: 'EGP', // العملة الافتراضية
+            initialAmount: 0,
+            spentAmount: 0,
+            transactions: []
+        };
+
+        // عناصر DOM
+        const setupSection = document.getElementById('setup-section');
+        const dashboardSection = document.getElementById('dashboard-section');
+        const mainHeader = document.getElementById('main-header');
+        const headerBadge = document.getElementById('header-currency-badge');
+        
+        const initialInput = document.getElementById('initial-amount');
+        const currencySelect = document.getElementById('currency-select');
+        
+        const displayInitial = document.getElementById('display-initial');
+        const displaySpent = document.getElementById('display-spent');
+        const displayRemaining = document.getElementById('display-remaining');
+        
+        const invNumberInput = document.getElementById('inv-number');
+        const invAmountInput = document.getElementById('inv-amount');
+        const invNoteInput = document.getElementById('inv-note');
+        
+        const transactionsBody = document.getElementById('transactions-body');
+        const emptyState = document.getElementById('empty-state');
+
+        // تحميل البيانات عند فتح الصفحة
+        document.addEventListener('DOMContentLoaded', () => {
+            loadState();
+            if (appState.initialAmount > 0) {
+                showDashboard();
+                updateUI();
+            } else {
+                showSetup();
+            }
+        });
+
+        // دوال التنقل
+        function showSetup() {
+            setupSection.classList.remove('hidden');
+            dashboardSection.classList.add('hidden');
+            mainHeader.classList.add('hidden');
+        }
+
+        function showDashboard() {
+            setupSection.classList.add('hidden');
+            dashboardSection.classList.remove('hidden');
+            mainHeader.classList.remove('hidden');
+            headerBadge.textContent = appState.currency;
+        }
+
+        // بدء العهدة
+        function startCustody() {
+            const amount = parseFloat(initialInput.value);
+            const currency = currencySelect.value;
+
+            if (isNaN(amount) || amount <= 0) {
+                showToast('يرجى إدخال مبلغ صحيح للعهدة', 'error');
+                return;
+            }
+
+            appState.currency = currency;
+            appState.initialAmount = amount;
+            appState.spentAmount = 0;
+            appState.transactions = [];
+            
+            saveState();
+            showDashboard();
+            updateUI();
+            showToast(`تم فتح عهدة جديدة (${currency})`, 'success');
+        }
+
+        // إضافة معاملة
+        function addTransaction() {
+            const number = invNumberInput.value.trim();
+            const amount = parseFloat(invAmountInput.value);
+            const note = invNoteInput.value.trim();
+
+            if (!number || isNaN(amount) || amount <= 0) {
+                showToast('يرجى إدخال رقم الفاتورة والمبلغ بشكل صحيح', 'error');
+                return;
+            }
+
+            const transaction = {
+                id: Date.now(),
+                date: new Date().toLocaleDateString('ar-EG'),
+                invoiceNo: number,
+                amount: amount,
+                note: note || '-'
+            };
+
+            appState.transactions.unshift(transaction);
+            appState.spentAmount += amount;
+            
+            saveState();
+            updateUI();
+            clearInputs();
+            showToast('تم تسجيل المصروف بنجاح', 'success');
+        }
+
+        // حذف معاملة
+        function deleteTransaction(id) {
+            const index = appState.transactions.findIndex(t => t.id === id);
+            if (index !== -1) {
+                const amount = appState.transactions[index].amount;
+                appState.transactions.splice(index, 1);
+                appState.spentAmount -= amount;
+                saveState();
+                updateUI();
+                showToast('تم حذف المعاملة', 'info');
+            }
+        }
+
+        // تحديث واجهة المستخدم (دعم العملات الديناميكية)
+        function updateUI() {
+            const remaining = appState.initialAmount - appState.spentAmount;
+
+            // استخدام دالة التنسيق الجديدة
+            displayInitial.textContent = formatMoney(appState.initialAmount);
+            displaySpent.textContent = formatMoney(appState.spentAmount);
+            displayRemaining.textContent = formatMoney(remaining);
+
+            if (remaining < 0) {
+                displayRemaining.classList.add('minus');
+            } else {
+                displayRemaining.classList.remove('minus');
+            }
+
+            transactionsBody.innerHTML = '';
+            if (appState.transactions.length === 0) {
+                emptyState.style.display = 'block';
+            } else {
+                emptyState.style.display = 'none';
+                appState.transactions.forEach(t => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td>${t.date}</td>
+                        <td style="font-weight:bold;">${t.invoiceNo}</td>
+                        <td>${t.note}</td>
+                        <td style="color: var(--danger-color); font-weight:bold;">${formatMoney(t.amount)}</td>
+                        <td>
+                            <button onclick="deleteTransaction(${t.id})" class="btn btn-outline" style="padding: 0.25rem 0.5rem; font-size: 0.8rem; border-color: #fee2e2; color: #ef4444;">
+                                حذف
+                            </button>
+                        </td>
+                    `;
+                    transactionsBody.appendChild(row);
+                });
+            }
+        }
+
+        // تنسيق المال بناء على العملة المختارة في الحالة
+        function formatMoney(amount) {
+            // التأكد من وجود كود عملة، وإلا سنستخدم الافتراضي
+            const currencyCode = appState.currency || 'EGP';
+            
+            // استخدام دالة الترقيم الدولية لتشكيل العملة والرمز بشكل صحيح
+            // مثال: USD يظهر $, SAR يظهر ر.س
+            return new Intl.NumberFormat('ar-EG', { 
+                style: 'currency', 
+                currency: currencyCode 
+            }).format(amount);
+        }
+
+        function clearInputs() {
+            invNumberInput.value = '';
+            invAmountInput.value = '';
+            invNoteInput.value = '';
+            invNumberInput.focus();
+        }
+
+        // دوال التصفير
+        function confirmReset() {
+            document.getElementById('reset-modal').classList.add('active');
+        }
+
+        function closeModal(modalId) {
+            document.getElementById(modalId).classList.remove('active');
+        }
+
+        function resetCustody() {
+            appState = {
+                currency: 'EGP',
+                initialAmount: 0,
+                spentAmount: 0,
+                transactions: []
+            };
+            localStorage.removeItem('custodyAppData');
+            closeModal('reset-modal');
+            showSetup();
+            initialInput.value = '';
+            showToast('تم تصفير العهدة بنجاح', 'success');
+        }
+
+        // التخزين المحلي
+        function saveState() {
+            localStorage.setItem('custodyAppData', JSON.stringify(appState));
+        }
+
+        function loadState() {
+            const data = localStorage.getItem('custodyAppData');
+            if (data) {
+                appState = JSON.parse(data);
+            }
+        }
+
+        // الإشعارات
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = 'toast';
+            
+            let color = 'var(--primary-color)';
+            if (type === 'error') color = 'var(--danger-color)';
+            if (type === 'success') color = 'var(--success-color)';
+            
+            toast.style.borderRightColor = color;
+            toast.innerHTML = `<span>${message}</span>`;
+            
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateX(-100%)';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
